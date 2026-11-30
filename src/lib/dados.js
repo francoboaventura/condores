@@ -133,14 +133,19 @@ export const resetarSenhaAtleta = (atleta_id) => ok(supabase.rpc('cond_resetar_s
 export const senhaPadrao = () => ok(supabase.rpc('cond_senha_padrao'))
 
 // ---------- votação "Atleta Mais Condores" (com login: cada um vota como ele mesmo) ----------
-export async function jaVotei(atleta_id) {
-  const l = await ok(supabase.from('cond_votos_atleta_mais_condores').select('eleitor_id').eq('eleitor_id', atleta_id).limit(1))
-  return l.length > 0
-}
-export async function votar(eleitor_id, votado_id) {
-  const { error } = await supabase.from('cond_votos_atleta_mais_condores').insert({ eleitor_id, votado_id })
+// cada atleta vota em 3 atletas diferentes
+export const VOTOS_POR_ATLETA = 3
+// em quem o atleta logado já votou (só os próprios votos): [{ votado_id, ordem }]
+export const meusVotos = () => ok(supabase.rpc('cond_meus_votos'))
+// grava os votos que faltam, cada um numa vaga livre (1..3); tudo ou nada
+export async function votar(eleitor_id, votados, jaFeitos = []) {
+  const usadas = new Set(jaFeitos.map((v) => v.ordem))
+  const livres = [1, 2, 3].filter((o) => !usadas.has(o))
+  if (votados.length > livres.length) throw new Error('Você já deu os seus 3 votos')
+  const linhas = votados.map((votado_id, i) => ({ eleitor_id, votado_id, ordem: livres[i] }))
+  const { error } = await supabase.from('cond_votos_atleta_mais_condores').insert(linhas)
   if (!error) return
-  // 23505 = já existe voto desse atleta (unicidade no banco)
+  // 23505 = vaga ou atleta já usado (voto registrado em outra tela)
   if (error.code === '23505') { const e = new Error('Esse atleta já votou'); e.jaVotou = true; throw e }
   throw new Error(error.message)
 }

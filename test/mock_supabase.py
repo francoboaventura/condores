@@ -226,18 +226,24 @@ async def handle(route, request):
         FOTOS.append(path); return await send(dict(Key=path.split('/storage/v1/object/')[1]))
     if path.startswith('/rest/v1/rpc/cond_votacao_resultado'):
         ativos = [a for a in DB['cond_atletas'] if a['ativo']]
-        votaram = {v['eleitor_id'] for v in VOTOS}
         cont = {}
         for v in VOTOS: cont[v['votado_id']] = cont.get(v['votado_id'], 0) + 1
         nome = {a['id']: a for a in DB['cond_atletas']}
         rk = sorted([dict(atleta_id=k, nome=nome[k]['nome'], numero=nome[k]['numero'], votos=n) for k, n in cont.items()], key=lambda x: (-x['votos'], x['nome']))
-        return await send(dict(total_votos=len(VOTOS), total_atletas=len(ativos), faltam_votar=len([a for a in ativos if a['id'] not in votaram]), ranking=rk))
+        return await send(dict(total_votos=len(VOTOS), total_atletas=len(ativos), votos_por_atleta=3, faltam_votar=len([a for a in ativos if sum(1 for v in VOTOS if v['eleitor_id'] == a['id']) < 3]), ranking=rk))
+    if path.startswith('/rest/v1/rpc/cond_meus_votos'):
+        return await send(sorted([dict(votado_id=v['votado_id'], ordem=v.get('ordem', 1)) for v in VOTOS if v['eleitor_id'] == meu_atleta()], key=lambda v: v['ordem']))
     if path.startswith('/rest/v1/cond_votos_atleta_mais_condores') and method == 'POST':
-        if any(v['eleitor_id'] == body['eleitor_id'] for v in VOTOS):
-            return await send(dict(code='23505', message='duplicate key value violates unique constraint "cond_votos_amc_um_voto_por_atleta"'), 409)
-        if body['eleitor_id'] != meu_atleta() or body['eleitor_id'] == body['votado_id']:
-            return await send(dict(code='42501', message='new row violates row-level security policy'), 403)
-        VOTOS.append(dict(id=str(uuid.uuid4()), **body)); return await send(None, 201)
+        novos = [dict(it, ordem=it.get('ordem', 1)) for it in (body if isinstance(body, list) else [body])]
+        for it in novos:
+            if it['eleitor_id'] != meu_atleta() or it['eleitor_id'] == it['votado_id']:
+                return await send(dict(code='42501', message='new row violates row-level security policy'), 403)
+            if not 1 <= it['ordem'] <= 3: return await send(dict(code='23514', message='cond_votos_amc_ordem_valida'), 400)
+        todos = [v for v in VOTOS if v['eleitor_id'] == novos[0]['eleitor_id']] + novos   # tudo ou nada
+        if len({v.get('ordem', 1) for v in todos}) < len(todos) or len({v['votado_id'] for v in todos}) < len(todos):
+            return await send(dict(code='23505', message='duplicate key value violates unique constraint "cond_votos_amc_vaga_unica"'), 409)
+        for it in novos: VOTOS.append(dict(id=str(uuid.uuid4()), **it))
+        return await send(None, 201)
 
     tabela = path.split('/rest/v1/')[1]
     if tabela == 'cond_ranking': return await send(filtrar(view_ranking(), qs))
