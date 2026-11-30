@@ -299,7 +299,7 @@ async def main():
             # ---- acesso dos atletas (nome + senha padrão) e votação Atleta Mais Condores ----
             from mock_supabase import DB, USERS, SENHA_PADRAO, EMAIL_ATLETA, FOTOS
             idde = lambda n: next(a['id'] for a in DB['cond_atletas'] if a['nome'] == n)
-            await aba(pg, 4); await pg.wait_for_selector('text=Ainda não votaram')
+            await aba(pg, 4); await pg.wait_for_selector('text=Faltam votar')
             assert 'Nenhum voto' in await pg.locator('main').inner_text()
             convite_txt = await pg.locator('pre.msg').inner_text()
             assert SENHA_PADRAO in convite_txt and 'Escolha o seu nome' in convite_txt, convite_txt
@@ -330,8 +330,17 @@ async def main():
             assert any('cond-fotos/' + idde('Wilson') in f for f in FOTOS), FOTOS
             w = next(a for a in DB['cond_atletas'] if a['nome'] == 'Wilson')
             assert w['whatsapp'] == '51 98888-7777' and w['cadastro_ok_em'] and 'cond-fotos' in (w.get('foto_url') or ''), w
-            await pub.click('.voto-pop .voto-op:has-text("Rodrigo")'); await pub.click('text=Confirmar voto em Rodrigo')
-            await pub.wait_for_selector('text=Voto registrado!'); await pub.click('text=Ir para o app')
+            # vota em 3: o botão só libera com 3 marcados e não deixa marcar um 4º
+            await pub.click('.voto-pop .voto-op:has-text("Rodrigo")'); await pub.click('.voto-pop .voto-op:has-text("Pico")')
+            assert await pub.locator('.voto-pop button:has-text("Escolha mais 1")').is_disabled()
+            await pub.click('.voto-pop .voto-op:has-text("Edson")'); await pub.click('.voto-pop .voto-op:has-text("Carlos")')
+            await pub.wait_for_selector('.toast:has-text("Escolha só 3")')
+            assert await pub.locator('.voto-pop .voto-op.on').count() == 3
+            await pub.click('text=Confirmar votos')
+            await pub.wait_for_selector('text=Votos registrados!')
+            t = await pub.locator('.voto-fim p').text_content(); assert t == 'Obrigado! Você votou em Rodrigo, Pico e Edson.', t
+            await pub.click('text=Ir para o app')
+            assert sorted(v['ordem'] for v in DB['cond_votos_atleta_mais_condores'] if v['eleitor_id'] == idde('Wilson')) == [1, 2, 3]
             # ranking escondido para atletas
             navs = await pub.locator('nav button').all_inner_texts()
             assert len(navs) == 3 and not any('Ranking' in t or 'Votação' in t for t in navs), navs
@@ -345,20 +354,33 @@ async def main():
             await pub.fill('input[type=password]', 'wilson123'); await pub.click('button.btn')
             await pub.wait_for_selector('nav'); await pub.wait_for_timeout(800)
             assert await pub.locator('.voto-pop').count() == 0 and await pub.locator('text=Bem-vindo').count() == 0
-            # dois aparelhos com o mesmo atleta: o banco recusa o segundo voto
+            # Ivan já tinha 1 voto (regra antiga): o pop-up volta pedindo só mais 2, sem quem ele já votou
+            DB['cond_votos_atleta_mais_condores'].append(dict(id='v-antigo', eleitor_id=idde('Ivan'), votado_id=idde('Rodrigo'), ordem=1))
             await pub.click('header a:has-text("sair")'); await pub.wait_for_selector('#login select')
             await pub.select_option('#login select', idde('Ivan')); await pub.fill('input[type=password]', SENHA_PADRAO); await pub.click('button.btn')
             await pub.wait_for_selector('text=Bem-vindo, Ivan!')
             await pub.fill('input[autocomplete=new-password] >> nth=0', 'ivan1234'); await pub.fill('input[autocomplete=new-password] >> nth=1', 'ivan1234')
             await pub.fill('input[type=tel]', '51 97777-6666'); await pub.click('text=Salvar e entrar')
-            await pub.wait_for_selector('.voto-pop'); await pub.click('.voto-pop .voto-op:has-text("Lucas")')
-            DB['cond_votos_atleta_mais_condores'].append(dict(id='x', eleitor_id=idde('Ivan'), votado_id=idde('Rodrigo')))  # outro aparelho votou antes
-            await pub.click('text=Confirmar voto em Lucas'); await pub.wait_for_selector('.voto-fim')
+            await pub.wait_for_selector('.voto-pop'); await pub.screenshot(path='test/t25-voto-completar.png')
+            assert 'Você já votou em Rodrigo' in await pub.locator('.voto-pop .dica').text_content()
+            assert await pub.locator('.voto-pop .voto-op:has-text("Rodrigo")').count() == 0
+            # dois aparelhos com o mesmo atleta: o banco recusa o voto que chega depois
+            await pub.click('.voto-pop .voto-op:has-text("Lucas")'); await pub.click('.voto-pop .voto-op:has-text("Pico")')
+            DB['cond_votos_atleta_mais_condores'].append(dict(id='x', eleitor_id=idde('Ivan'), votado_id=idde('Carlos'), ordem=2))  # outro aparelho votou antes
+            await pub.click('text=Confirmar votos'); await pub.wait_for_selector('.voto-fim')
             t = await pub.locator('.voto-fim h2').text_content(); assert t == 'Esse atleta já votou', t
+            assert len([v for v in DB['cond_votos_atleta_mais_condores'] if v['eleitor_id'] == idde('Ivan')]) == 2   # nada gravado pela metade
+            await pub.click('text=Ir para o app')
+            # entra de novo: falta 1
+            await pub.click('header a:has-text("sair")'); await pub.wait_for_selector('#login select')
+            await pub.select_option('#login select', idde('Ivan')); await pub.fill('input[type=password]', 'ivan1234'); await pub.click('button.btn')
+            await pub.wait_for_selector('.voto-pop'); assert 'escolha mais 1' in await pub.locator('.voto-pop .dica').text_content()
+            await pub.click('.voto-pop .voto-op:has-text("Lucas")'); await pub.click('text=Confirmar votos')
+            await pub.wait_for_selector('text=Votos registrados!')
             await pctx.close()
             # resultado na diretoria
             await aba(pg, 0); await aba(pg, 4); await pg.wait_for_selector('table')
-            assert await pg.locator('.stat .card b').first.inner_text() == '2'
+            assert await pg.locator('.stat .card b').first.inner_text() == '6'
             assert 'Rodrigo' in await pg.locator('#root tbody tr').first.inner_text()
             assert await pg.locator('#root tbody tr td.pts').first.inner_text() == '2'
             faltam = len([a for a in DB['cond_atletas'] if a['ativo']]) - 2

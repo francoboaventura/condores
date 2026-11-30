@@ -8,7 +8,7 @@ export default function VotacaoResultado() {
   const toast = useToast()
   const [r, setR] = useState(null)
   const [senha, setSenha] = useState('')
-  const texto = `🦅 *CONDORES — o app está liberado!*\n\nEntre em ${URL_APP}\n\n1. Escolha o seu nome\n2. Senha: *${senha || '…'}*\n3. Crie a sua senha e confira seus dados\n4. Vote no 🏆 *Atleta Mais Condores* (cada um vota uma vez)`
+  const texto = `🦅 *CONDORES — o app está liberado!*\n\nEntre em ${URL_APP}\n\n1. Escolha o seu nome\n2. Senha: *${senha || '…'}*\n3. Crie a sua senha e confira seus dados\n4. Vote no 🏆 *Atleta Mais Condores* (cada um escolhe 3 atletas)`
 
   async function carregar() {
     try { setR(await db.votacaoResultado()) } catch (e) { toast(e.message) }
@@ -32,8 +32,9 @@ export default function VotacaoResultado() {
 
       <div className="stat">
         <div className="card"><b>{r ? r.total_votos : '–'}</b><span>Votos</span></div>
-        <div className="card"><b>{r ? r.faltam_votar : '–'}</b><span>Ainda não votaram</span></div>
+        <div className="card"><b>{r ? r.faltam_votar : '–'}</b><span>Faltam votar</span></div>
       </div>
+      <p className="dica" style={{ marginTop: -4 }}>Cada atleta vota em 3. "Faltam votar" conta quem ainda não deu os 3 votos.</p>
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Ranking</h3>

@@ -30,7 +30,7 @@ function Shell() {
   const [rodadaPasso, setRodadaPasso] = useState(1)
   const [atletas, setAtletas] = useState([])
   const [atletasOk, setAtletasOk] = useState(false)  // lista já carregada (para decidir o primeiro acesso)
-  const [voto, setVoto] = useState(false)            // pop-up da votação aberto
+  const [voto, setVoto] = useState(null)             // pop-up da votação: lista dos votos já dados (null = fechado)
   const [temporada, setTemporada] = useState(null)   // última temporada encerrada (destaque do campeão)
 
   useEffect(() => {
@@ -61,14 +61,14 @@ function Shell() {
     try { const ts = await db.listarTemporadas(); setTemporada(ts[0] || null) } catch { /* sem temporada encerrada */ }
   }, [])
 
-  useEffect(() => { if (sessao) carregarPerfil(); else { setPerfil(null); setAtletasOk(false); setVoto(false) } }, [sessao])
+  useEffect(() => { if (sessao) carregarPerfil(); else { setPerfil(null); setAtletasOk(false); setVoto(null) } }, [sessao])
   useEffect(() => { if (perfil?.liberado) { recarregarAtletas(); recarregarTemporadas() } }, [perfil])
-  // votação: abre o pop-up para quem tem ficha de atleta, já passou pelo primeiro acesso e ainda não votou
+  // votação: abre o pop-up para quem tem ficha de atleta, já passou pelo primeiro acesso e ainda não deu os 3 votos
   useEffect(() => {
     if (!perfil?.atleta_id || !atletasOk) return
     const eu = atletas.find((a) => a.id === perfil.atleta_id)
     if (perfil.trocar_senha || (perfil.papel === 'atleta' && !eu?.cadastro_ok_em)) return
-    db.jaVotei(perfil.atleta_id).then((j) => setVoto(!j)).catch(() => {})
+    db.meusVotos().then((v) => setVoto(v.length < db.VOTOS_POR_ATLETA ? v : null)).catch(() => {})
   }, [perfil, atletasOk])
   // ao trocar de tela, volta para o topo (senão a pessoa cai no meio da página)
   useEffect(() => { window.scrollTo(0, 0) }, [tela])
@@ -109,7 +109,7 @@ function Shell() {
         {tela === 'msg' && <Mensagens atletas={atletas} tipoInicial={msgTipo} origem={origem} onVoltar={voltar} diretor={perfil.diretor} />}
         {tela === 'votacao' && perfil.diretor && <VotacaoResultado />}
       </main>
-      {voto && <VotoPopup atletas={atletas} meuAtletaId={perfil.atleta_id} onFechar={() => setVoto(false)} />}
+      {voto && <VotoPopup atletas={atletas} meuAtletaId={perfil.atleta_id} jaFeitos={voto} onFechar={() => setVoto(null)} />}
       <nav>
         {abas.map(([k, nome]) => (
           <button key={k} className={tela === k ? 'on' : ''} onClick={() => trocarTela(k)}>{Icone[k]}{nome}</button>

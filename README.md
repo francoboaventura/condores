@@ -59,11 +59,13 @@ As três caixas de contagem (Confirmados / Não vão / Sem resposta) abrem ao to
 
 ## Votação "Atleta Mais Condores"
 
-- Depois do primeiro acesso, o app abre um pop-up para o atleta votar (o próprio nome não aparece). "Votar depois" fecha e o pop-up volta no próximo acesso até ele votar.
-- Cada atleta vota uma vez, só como ele mesmo e nunca em si: o banco garante. Voto repetido (dois aparelhos ao mesmo tempo) é recusado com "Esse atleta já votou".
+- Cada atleta vota em **3 atletas diferentes** (cada voto vale 1 ponto no ranking).
+- Depois do primeiro acesso, o app abre um pop-up para o atleta votar (o próprio nome não aparece). "Votar depois" fecha e o pop-up volta no próximo acesso até ele completar os 3.
+- Quem já tinha votado em alguém (quando era 1 voto só) vê o pop-up de novo pedindo só os que faltam, sem quem já recebeu o voto dele.
+- O banco garante: no máximo 3 votos, sem repetir pessoa, só como ele mesmo e nunca em si. Votos que chegam de dois aparelhos ao mesmo tempo: o segundo é recusado com "Esse atleta já votou" e nada fica gravado pela metade.
 - Em quem cada um votou e a contagem só aparecem para a diretoria, na aba **Votação** (ranking, total de votos, quantos faltam e mensagem pronta para o WhatsApp).
 - O link público antigo (`#/votacao`) agora só avisa que a votação é pelo app.
-- Banco: tabela `cond_votos_atleta_mais_condores`, função `cond_votacao_resultado`. SQL em `dados/votacao-atleta-mais-condores.sql` e `dados/acesso-atletas.sql`.
+- Banco: tabela `cond_votos_atleta_mais_condores`, funções `cond_votacao_resultado` e `cond_meus_votos` (o atleta vê só os próprios votos). SQL em `dados/votacao-atleta-mais-condores.sql`, `dados/acesso-atletas.sql` e `dados/votacao-3-votos.sql`.
 
 ## Churrasco
 
