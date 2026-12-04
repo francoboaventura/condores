@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useToast } from './ui'
 import { ini, ddmm, nomeVencedor, temPlacar, tresTimes, proximaSegunda, fora, TIMES, chavesTimes, sortearTimes, POS } from './lib/util'
 import * as db from './lib/dados'
-import Churrasco from './Churrasco'
 
 export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1, onPasso, irParaMsg, irParaRanking }) {
   const toast = useToast()
@@ -27,6 +26,8 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
   const [rodadaId, setRodadaId] = useState(null)
   const [semGoleiro, setSemGoleiro] = useState([])
   const [detalhe, setDetalhe] = useState(null)   // 'sim' | 'nao' | 'pend' — caixa aberta nas confirmações
+  const [churras, setChurras] = useState(null)   // churrasco desta rodada (null = não tem)
+  const [presChurras, setPresChurras] = useState([])
 
   const fechada = rodada?.status === 'encerrada'
   const passada = rodada && rodada.data < proximaSegunda()
@@ -40,10 +41,11 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
     try {
       const r = id ? await db.rodadaPorId(id) : await db.rodadaAtual()
       setRodada(r)
-      const [c, e, enc, al] = await Promise.all([
-        db.listarConfirmacoes(r.id), db.listarEscalacao(r.id), db.listarRodadasEncerradas(), diretor ? db.listarRodadasALancar() : [],
+      const [c, e, enc, al, ch] = await Promise.all([
+        db.listarConfirmacoes(r.id), db.listarEscalacao(r.id), db.listarRodadasEncerradas(), diretor ? db.listarRodadasALancar() : [], db.churrascoDaRodada(r.id),
       ])
       setConf(c); setEsc(e); setEncerradas(enc); setALancar(al)
+      setChurras(ch); setPresChurras(ch ? await db.listarPresencasEvento(ch.id) : [])
       setGp(r.gols_preto != null ? String(r.gols_preto) : ''); setGb(r.gols_bege != null ? String(r.gols_bege) : '')
       setPodio({ v: r.vencedor || null, s: r.vice || null })
     } catch (err) { toast(err.message) } finally { setCarregando(false) }
@@ -83,21 +85,51 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
       ...atletas.filter((a) => a.afastado).map((a) => ({ nome: a.nome, pos: a.posicao, tag: 'afastado' })),
     ],
     pend: ativos.filter((a) => !statusDe(a.id)).map((a) => ({ nome: a.nome, pos: a.posicao })),
+    chur: presChurras.filter((p) => p.status === 'S').map((p) => porId(p.atleta_id)).filter(Boolean).map((a) => ({ nome: a.nome, pos: a.posicao })),
   }
-  const TITULO = { sim: 'Confirmados', nao: 'Não vão', pend: 'Sem resposta' }
+  const TITULO = { sim: 'Vão jogar', nao: 'Não vão', pend: 'Sem resposta', chur: '🍖 Vão ao churrasco' }
 
-  function alternar(a) {
+  // switch da presença: tocar na direita marca "vai", na esquerda "não vai";
+  // tocar de novo no lado já aceso volta para "sem resposta"
+  function marcarPresenca(a, lado) {
     if (fechada) return toast('Rodada encerrada')
     if (!diretor && a.id !== meuAtletaId) return
     if (!diretor && !confAbertas) return toast('Confirmações fechadas')
     if (a.dm) return toast('Atleta no DM')
     if (a.afastado) return toast('Atleta afastado')
     const s = statusDe(a.id)
-    const novo = s === 'S' ? 'N' : s === 'N' ? null : 'S'
+    const novo = s === lado ? null : lado
     run(async () => {
       await db.setConfirmacao(rodada.id, a.id, novo)
       if (novo !== 'S') { const linha = esc.find((e) => e.atleta_id === a.id); if (linha) await db.removerEscalacao(linha.id) }
     })
+  }
+
+  // ---------- churrasco desta rodada ----------
+  const churrasAberto = !!churras?.aberta && !fechada
+  const statusChurras = (id) => presChurras.find((p) => p.atleta_id === id)?.status
+  const vaoChurras = presChurras.filter((p) => p.status === 'S').length
+
+  async function ligarChurrasco() {
+    if (!diretor) return
+    await run(() => db.criarChurrasco(rodada.id, 'Churrasco dos Condores', rodada.data), 'Lista do churrasco aberta')
+  }
+  async function alternarChurrasco() {
+    if (!diretor) return
+    if (!churras) return ligarChurrasco()
+    await run(() => db.setChurrascoAberto(churras.id, !churras.aberta), churras.aberta ? 'Lista do churrasco fechada' : 'Lista do churrasco reaberta')
+  }
+  async function apagarChurrasco() {
+    if (!diretor || !churras) return
+    if (!confirm('Tirar o churrasco desta rodada? As marcações de quem ia são apagadas.')) return
+    await run(() => db.apagarChurrasco(churras.id), 'Churrasco removido desta rodada')
+  }
+  function marcarChurrasco(a, lado) {
+    if (!churras) return
+    if (!diretor && a.id !== meuAtletaId) return
+    if (!churrasAberto) return toast('A lista do churrasco está fechada')
+    const s = statusChurras(a.id)
+    run(() => db.setPresencaEvento(churras.id, a.id, s === lado ? null : lado))
   }
 
   // ---------- escalação ----------
@@ -324,7 +356,6 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
       {diretor && aLancar.length > 0 && !passada && (
         <p className="dica" style={{ margin: '-4px 0 12px' }}>⚠️ {aLancar.length} rodada{aLancar.length > 1 ? 's' : ''} antiga{aLancar.length > 1 ? 's' : ''} sem resultado — toque na data acima para lançar.</p>
       )}
-      <Churrasco atletas={atletas} diretor={diretor} meuAtletaId={meuAtletaId} />
       <div className="seg">
         {[1, 2, 3].map((n) => <button key={n} className={passo === n ? 'on' : ''} onClick={() => setPasso(n)}>{n} · {['Confirmações', 'Escalação', 'Resultado'][n - 1]}</button>)}
       </div>
@@ -346,21 +377,52 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
       {passo === 1 && (
         <div>
           {diretor && !fechada && (
-            <div className={`aviso-conf ${confAbertas ? 'on' : ''}`}>
-              <span>{confAbertas ? '🔓 Confirmações abertas' : '🔒 Confirmações fechadas'}</span>
-              <button className="btn sm" onClick={() => run(() => db.setConfirmacoesAbertas(rodada.id, !confAbertas), confAbertas ? 'Confirmações fechadas' : 'Confirmações abertas')}>
-                {confAbertas ? 'Fechar' : 'Abrir'}
+            <div className="controle">
+              <button className={`chave ${confAbertas ? 'on' : ''}`} onClick={() => run(() => db.setConfirmacoesAbertas(rodada.id, !confAbertas), confAbertas ? 'Confirmações fechadas' : 'Confirmações abertas')}>
+                <span className="rot">Confirmações<span className="est">{confAbertas ? 'abertas' : 'fechadas'}</span></span>
+                <span className="sw" />
+              </button>
+              <button className={`chave ${churrasAberto ? 'on' : ''}`} onClick={alternarChurrasco}>
+                <span className="rot">🍖 Churrasco<span className="est">{!churras ? 'sem churrasco' : churras.aberta ? `${ddmm(churras.data)} · aberto` : `${ddmm(churras.data)} · fechado`}</span></span>
+                <span className="sw" />
               </button>
             </div>
           )}
-          {!diretor && !fechada && (
-            <p className="dica" style={{ margin: '0 0 12px' }}>
-              {confAbertas ? 'Toque no seu nome para confirmar presença.' : '🔒 Confirmações fechadas. A diretoria avisa quando abrir.'}
+          {diretor && churras && !fechada && (
+            <p className="dica" style={{ margin: '-6px 0 12px' }}>
+              {vaoChurras} confirmado{vaoChurras === 1 ? '' : 's'} no churrasco · <button className="fechar" onClick={apagarChurrasco}>tirar o churrasco desta rodada</button>
             </p>
           )}
-          <div className="stat">
+          {!diretor && !fechada && meuAtletaId && (() => {
+            const eu = atletas.find((a) => a.id === meuAtletaId)
+            if (!eu) return null
+            const s = statusDe(meuAtletaId)
+            const sc = statusChurras(meuAtletaId)
+            return (
+              <div className={`euquadro ${s === 'S' ? 'sim' : s === 'N' ? 'nao' : 'nd'}`}>
+                <div className="row sb">
+                  <div>
+                    <div className="t">{s === 'S' ? 'Você vai jogar' : s === 'N' ? 'Você não vai' : 'Você ainda não respondeu'}</div>
+                    <div className="sub">Segunda {ddmm(rodada.data)}, 20h · Radar</div>
+                  </div>
+                  <Switch valor={s} ligado={confAbertas} aoTocar={(lado) => marcarPresenca(eu, lado)} />
+                </div>
+                {churras && (
+                  <div className="row sb l">
+                    <div>
+                      <div className="t2">🍖 {churras.titulo}</div>
+                      <div className="sub">{sc === 'S' ? 'Você vai' : sc === 'N' ? 'Você não vai' : churrasAberto ? 'Ainda não respondeu' : 'Lista fechada'}</div>
+                    </div>
+                    <Switch valor={sc} ligado={churrasAberto} churrasco aoTocar={(lado) => marcarChurrasco(eu, lado)} />
+                  </div>
+                )}
+                {!confAbertas && <p className="dica" style={{ margin: '10px 0 0' }}>🔒 Confirmações fechadas. A diretoria avisa quando abrir.</p>}
+              </div>
+            )
+          })()}
+          <div className={`stat ${churras ? 'quatro' : ''}`}>
             <button className={`card ${detalhe === 'sim' ? 'on' : ''}`} onClick={() => setDetalhe(detalhe === 'sim' ? null : 'sim')}>
-              <b>{sim.length}</b><span>Confirmados</span>
+              <b>{sim.length}</b><span>Vão jogar</span>
             </button>
             <button className={`card ${detalhe === 'nao' ? 'on' : ''}`} onClick={() => setDetalhe(detalhe === 'nao' ? null : 'nao')}>
               <b>{naoVao}</b><span>Não vão</span>
@@ -369,6 +431,11 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
             <button className={`card ${detalhe === 'pend' ? 'on' : ''}`} onClick={() => setDetalhe(detalhe === 'pend' ? null : 'pend')}>
               <b>{pend}</b><span>Sem resposta</span>
             </button>
+            {churras && (
+              <button className={`card churras ${detalhe === 'chur' ? 'on' : ''}`} onClick={() => setDetalhe(detalhe === 'chur' ? null : 'chur')}>
+                <b>{vaoChurras}</b><span>🍖 Churrasco</span>
+              </button>
+            )}
           </div>
           {detalhe && (
             <div className="card detalhe">
@@ -385,16 +452,29 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
               ) : <p className="dica" style={{ margin: 0 }}>Ninguém por aqui.</p>}
             </div>
           )}
-          <div className="card"><div className="lista">
-            {atletas.map((a) => { const s = statusDe(a.id); return (
-              <div key={a.id} className={`item ${fora(a) ? 'dm' : ''}`} onClick={() => alternar(a)} style={{ cursor: diretor || a.id === meuAtletaId ? 'pointer' : 'default', background: a.id === meuAtletaId ? '#151306' : undefined }}>
+          <div className="card">
+            {diretor && !fechada && (
+              <div className="cab"><span>Jogo</span>{churras && <span>🍖</span>}</div>
+            )}
+            <div className="lista">
+            {atletas.map((a) => { const s = statusDe(a.id); const sc = statusChurras(a.id); return (
+              <div key={a.id} className={`item ${fora(a) ? 'dm' : ''} ${a.id === meuAtletaId ? 'eu' : ''}`}>
                 <div className={`av ${a.numero != null ? 'camisa' : ''}`}>{a.numero != null ? a.numero : ini(a.nome)}</div>
                 <div className="nome">{a.nome}<span className="sub">{a.posicao}{a.tamanho ? ` · 👕 ${a.tamanho}` : ''}</span></div>
-                {a.dm ? <span className="tag dm">DM</span> : a.afastado ? <span className="tag dm">afastado</span> : s === 'S' ? <span className="tag ok">✓ vai</span> : s === 'N' ? <span className="tag nao">✗ não vai</span> : <span className="tag">—</span>}
+                {fora(a) && <span className="tag dm">{a.dm ? 'DM' : 'afastado'}</span>}
+                {diretor && !fechada ? (
+                  <div className="acoes">
+                    <Switch valor={s} ligado={!fora(a)} aoTocar={(lado) => marcarPresenca(a, lado)} />
+                    {churras && <Switch valor={sc} ligado={churrasAberto} churrasco aoTocar={(lado) => marcarChurrasco(a, lado)} />}
+                  </div>
+                ) : (
+                  !fora(a) && (s === 'S' ? <span className="tag ok">✓ vai</span> : s === 'N' ? <span className="tag nao">✗ não vai</span> : <span className="tag">—</span>)
+                )}
               </div>) })}
-          </div></div>
+            </div>
+          </div>
           {diretor && <button className="btn" onClick={() => irParaMsg('lista', { tela: 'rodada', passo: 1, nome: 'Confirmações' })}>Cobrar quem ainda não confirmou</button>}
-          {diretor && <p className="dica">Toque no nome para alternar: confirmado → não vai → sem resposta. Com as confirmações fechadas, só a diretoria marca.</p>}
+          {diretor && <p className="dica">No switch, o lado direito é "vai" e o esquerdo é "não vai"; tocar de novo no lado aceso volta para "sem resposta". O switch laranja é o churrasco.</p>}
         </div>
       )}
 
@@ -555,5 +635,25 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
         </div>
       )}
     </section>
+  )
+}
+
+// Switch de três estados: direita = sim, esquerda = não, meio apagado = sem resposta.
+// Um toque leva direto ao lado tocado; tocar de novo no lado aceso volta para o meio.
+function Switch({ valor, ligado = true, churrasco = false, aoTocar }) {
+  const v = valor === 'S' ? 's' : valor === 'N' ? 'n' : ''
+  const toque = (ev) => {
+    if (!ligado) return aoTocar('S')   // deixa o próprio handler avisar por que não dá
+    const r = ev.currentTarget.getBoundingClientRect()
+    aoTocar(ev.clientX - r.left > r.width / 2 ? 'S' : 'N')
+  }
+  return (
+    <button
+      type="button"
+      className={`swp ${churrasco ? 'g' : ''} ${ligado ? '' : 'off'}`}
+      data-v={v}
+      onClick={toque}
+      aria-label={valor === 'S' ? 'vai' : valor === 'N' ? 'não vai' : 'sem resposta'}
+    />
   )
 }

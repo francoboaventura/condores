@@ -157,9 +157,12 @@ export const setConfirmacoesAbertas = (id, aberta) => ok(supabase.from('cond_rod
 export const setEscalacaoLiberada = (id, liberada) => ok(supabase.from('cond_rodadas').update({ escalacao_liberada: liberada }).eq('id', id))
 
 // ---------- churrasco (lista de presença) ----------
-export const ultimoChurrasco = () =>
-  um(supabase.from('cond_eventos').select('*').eq('tipo', 'churrasco').order('criado_em', { ascending: false }).limit(1))
-export const criarChurrasco = (titulo, data) => um(supabase.from('cond_eventos').insert({ tipo: 'churrasco', titulo, data, aberta: true }).select())
+// o churrasco pertence a uma rodada: abre junto com a segunda-feira e some quando a diretoria apaga
+export const churrascoDaRodada = (rodada_id) =>
+  um(supabase.from('cond_eventos').select('*').eq('tipo', 'churrasco').eq('rodada_id', rodada_id).limit(1))
+export const criarChurrasco = (rodada_id, titulo, data) =>
+  um(supabase.from('cond_eventos').insert({ tipo: 'churrasco', rodada_id, titulo, data, aberta: true }).select())
+export const apagarChurrasco = (id) => ok(supabase.from('cond_eventos').delete().eq('id', id))
 export const setChurrascoAberto = (id, aberta) => ok(supabase.from('cond_eventos').update({ aberta }).eq('id', id))
 export const listarPresencasEvento = (evento_id) => ok(supabase.from('cond_evento_presencas').select('*').eq('evento_id', evento_id))
 export async function setPresencaEvento(evento_id, atleta_id, status) {

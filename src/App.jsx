@@ -90,10 +90,10 @@ function Shell() {
   const irParaMsg = (t, de) => { setMsgTipo(t); if (de) { setOrigem(de); if (de.passo) setRodadaPasso(de.passo) } else setOrigem(null); setTela('msg') }
   const voltar = () => { if (!origem) return; setTela(origem.tela); setOrigem(null) }
   const trocarTela = (k) => { setTela(k); if (k !== 'msg') setOrigem(null) }
-  // por enquanto o ranking fica só para a diretoria
+  // o ranking é de todos; WhatsApp e Votação ficam só com a diretoria
   const abas = perfil.diretor
     ? [['atletas', 'Atletas'], ['rodada', 'Rodada'], ['ranking', 'Ranking'], ['msg', 'WhatsApp'], ['votacao', 'Votação']]
-    : [['atletas', 'Atletas'], ['rodada', 'Rodada'], ['msg', 'WhatsApp']]
+    : [['atletas', 'Atletas'], ['rodada', 'Rodada'], ['ranking', 'Ranking']]
 
   return (
     <div className="app">
@@ -103,10 +103,10 @@ function Shell() {
         <div className="usr">{perfil.diretor ? 'diretoria' : 'atleta'}<b>{perfil.nome}</b><a href="#" onClick={(e) => { e.preventDefault(); supabase.auth.signOut() }} style={{ color: 'var(--mudo)' }}>sair</a></div>
       </header>
       <main>
-        {tela === 'atletas' && <Atletas atletas={atletas} recarregar={recarregarAtletas} diretor={perfil.diretor} temporada={temporada} verRanking={perfil.diretor ? () => setTela('ranking') : null} />}
+        {tela === 'atletas' && <Atletas atletas={atletas} recarregar={recarregarAtletas} diretor={perfil.diretor} temporada={temporada} verRanking={() => setTela('ranking')} />}
         {tela === 'rodada' && <Rodada atletas={atletas} diretor={perfil.diretor} meuAtletaId={perfil.atleta_id} passoInicial={rodadaPasso} onPasso={setRodadaPasso} irParaMsg={irParaMsg} irParaRanking={() => setTela('ranking')} />}
-        {tela === 'ranking' && perfil.diretor && <Ranking atletas={atletas} meuNome={perfil.nome} diretor={perfil.diretor} irParaMsg={irParaMsg} aoMudarTemporadas={recarregarTemporadas} />}
-        {tela === 'msg' && <Mensagens atletas={atletas} tipoInicial={msgTipo} origem={origem} onVoltar={voltar} diretor={perfil.diretor} />}
+        {tela === 'ranking' && <Ranking atletas={atletas} meuNome={perfil.nome} diretor={perfil.diretor} irParaMsg={irParaMsg} aoMudarTemporadas={recarregarTemporadas} />}
+        {tela === 'msg' && perfil.diretor && <Mensagens atletas={atletas} tipoInicial={msgTipo} origem={origem} onVoltar={voltar} diretor={perfil.diretor} />}
         {tela === 'votacao' && perfil.diretor && <VotacaoResultado />}
       </main>
       {voto && <VotoPopup atletas={atletas} meuAtletaId={perfil.atleta_id} jaFeitos={voto} onFechar={() => setVoto(null)} />}

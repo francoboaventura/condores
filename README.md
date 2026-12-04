@@ -13,7 +13,7 @@ App de gestão do grupo de futebol Condores: atletas, confirmações, escalaçã
 ## Acessos
 
 - **Diretoria**: tudo — cadastra atletas, abre e fecha as confirmações, escala e libera a escalação, lança resultado, corrige placar, convida, abre a lista do churrasco, vê ranking e resultado da votação. No menu ⋯ do atleta, "⭐ Tornar diretoria" / "👤 Tirar da diretoria" (ninguém tira a si mesmo).
-- **Atleta**: confirma a própria presença só quando a diretoria abre as confirmações; vê a escalação da rodada só depois de liberada (rodadas antigas sempre); marca "vou / não vou" no churrasco enquanto a lista está aberta; vota na Atleta Mais Condores. Não vê ranking nem resultado da votação.
+- **Atleta**: confirma a própria presença só quando a diretoria abre as confirmações; vê a escalação da rodada só depois de liberada (rodadas antigas sempre); marca o churrasco enquanto a lista está aberta; vê o ranking; vota na Atleta Mais Condores. Não vê as telas WhatsApp e Votação.
 - As travas de confirmação, escalação e churrasco estão no banco, não só na tela (`dados/permissoes-e-churrasco.sql`).
 - Quem vira diretoria antes do primeiro acesso também precisa criar a própria senha.
 - Convite: na tela Atletas, o ✉ ao lado do nome gera um link pessoal (usuário comum ou diretor). Quem abre cria e-mail + senha e a conta já nasce ligada à ficha.
@@ -36,7 +36,11 @@ No menu ⋯ do atleta, "Saiu do time" o deixa oculto nas listas e fora do rankin
 
 ## Confirmações
 
-As três caixas de contagem (Confirmados / Não vão / Sem resposta) abrem ao toque e listam os nomes, com a posição de cada um; em "Não vão" aparecem também os que estão no DM ou afastados, com a etiqueta.
+A diretoria tem duas chaves no topo do passo 1: uma abre e fecha as confirmações do jogo, a outra abre o churrasco daquela segunda (veja abaixo).
+
+A presença é um **switch de três estados**: o lado direito é "vai", o esquerdo é "não vai" e o meio apagado é "ainda não respondeu" — assim dá para ver de relance quem falta responder. Um toque leva direto ao lado tocado, venha de onde vier; tocar de novo no lado aceso volta para o meio. A diretoria marca a linha de qualquer atleta; o atleta mexe só na própria presença, num quadro destacado no topo da tela que diz a situação por extenso, sem precisar caçar o nome na lista.
+
+As caixas de contagem (Vão jogar / Não vão / Sem resposta, e 🍖 Churrasco quando houver) abrem ao toque e listam os nomes, com a posição de cada um; em "Não vão" aparecem também os que estão no DM ou afastados, com a etiqueta.
 
 ## Escalação
 
@@ -54,7 +58,7 @@ As três caixas de contagem (Confirmados / Não vão / Sem resposta) abrem ao to
 - Por trás, cada atleta ativo tem uma conta com e-mail interno (`atleta-<id>@atletas.condores.app`); atleta novo ou que volta ao time ganha a conta sozinho. A senha padrão fica em `cond_config` (`senha_padrao_atletas`), fora do código.
 - Esqueceu a senha: no menu ⋯ do atleta, "🔑 Voltar senha para a padrão".
 - A diretoria continua entrando com e-mail ("Entrar com e-mail (diretoria)"); convites por link seguem funcionando.
-- Por enquanto o **ranking fica só para a diretoria** (aba e mensagem de ranking escondidas para atletas).
+- O **ranking é de todos**; a mensagem de ranking e o botão de encerrar o ano continuam só para a diretoria. As telas **WhatsApp** e **Votação** não existem para o atleta.
 - SQL em `dados/acesso-atletas.sql`; fotos no Storage, bucket `cond-fotos`.
 
 ## Votação "Atleta Mais Condores"
@@ -69,7 +73,7 @@ As três caixas de contagem (Confirmados / Não vão / Sem resposta) abrem ao to
 
 ## Churrasco
 
-Na tela Rodada, a diretoria abre a lista de presença do churrasco (nome e data). Cada atleta marca "Vou" ou "Não vou" enquanto a lista estiver aberta; a diretoria fecha, reabre, copia a lista para o WhatsApp e, com a lista fechada, pode abrir um churrasco novo. Tabelas `cond_eventos` e `cond_evento_presencas`.
+O churrasco **pertence a uma rodada** (a segunda em que ele acontece) — por isso ele não aparece nas segundas em que não tem churrasco. No passo 1 da Rodada, a chave "🍖 Churrasco" cria e abre a lista daquela segunda; a mesma chave fecha e reabre, e o link "tirar o churrasco desta rodada" apaga. Com a lista aberta, cada linha da lista de atletas ganha um segundo switch, laranja, e o atleta vê a própria marcação no quadro de cima. Tabelas `cond_eventos` (com `rodada_id`) e `cond_evento_presencas`.
 
 ## Histórico
 

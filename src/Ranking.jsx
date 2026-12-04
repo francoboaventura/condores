@@ -138,7 +138,7 @@ export default function Ranking({ atletas, meuNome, diretor, irParaMsg, aoMudarT
               </tbody>
             </table>
           </div>
-          <button className="btn sec" onClick={() => irParaMsg('ranking', { tela: 'ranking', nome: 'Ranking' })}>Gerar ranking pro WhatsApp</button>
+          {diretor && <button className="btn sec" onClick={() => irParaMsg('ranking', { tela: 'ranking', nome: 'Ranking' })}>Gerar ranking pro WhatsApp</button>}
           {!temporada && <p className="dica">Toque num atleta para ver o histórico dele, jogo a jogo.</p>}
 
           {diretor && rank.length > 0 && (
