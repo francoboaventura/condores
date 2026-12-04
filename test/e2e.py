@@ -89,11 +89,10 @@ async def main():
             await pg.click('.filtros button.ord'); await pg.wait_for_timeout(300)   # volta para A–Z
             assert (await pg.locator('.card .item .nome').first.inner_text()) == primeiro
 
-            # switch de presença: metade direita = vai, metade esquerda = não vai
+            # presença: botões VAI / NÃO lado a lado
             async def liga(pagina, seletor, lado='S', n=0):
-                sw = pagina.locator(seletor).nth(n)
-                cx = 40 if lado == 'S' else 10
-                await sw.click(position={'x': cx, 'y': 15}); await pagina.wait_for_timeout(120)
+                alvo = '.sim' if lado == 'S' else '.nao'
+                await pagina.locator(seletor).nth(n).locator(alvo).click(); await pagina.wait_for_timeout(120)
 
             # ---- rodada próxima: confirmações e escalação ----
             await aba(pg, 1); await pg.wait_for_selector('.stat')
@@ -103,9 +102,9 @@ async def main():
             await pg.locator('.chave').first.click(); await pg.wait_for_selector('.chave.on')
             assert 'abertas' in (await pg.locator('.chave').first.text_content()).lower()
             # sem churrasco nesta rodada: só um switch por linha
-            assert await pg.locator('#root .item').first.locator('.swp').count() == 1
-            for i in range(14): await liga(pg, '#root .item .swp', 'S', i)
-            await liga(pg, '#root .item:has-text("Pico") .swp')   # 2º goleiro
+            assert await pg.locator('#root .item').first.locator('.pres').count() == 1
+            for i in range(14): await liga(pg, '#root .item .pres', 'S', i)
+            await liga(pg, '#root .item:has-text("Pico") .pres')   # 2º goleiro
             await pg.wait_for_timeout(300); await pg.screenshot(path='test/t2-conf.png')
             sim = await pg.locator('.stat b').first.inner_text(); assert int(sim) >= 11, sim
             naovao = await pg.locator('.stat b').nth(1).inner_text(); assert naovao == '2', naovao  # 1 no DM + 1 afastado
@@ -209,14 +208,28 @@ async def main():
             assert await pg.locator('text=Crie sua senha').count() == 0
             await pg.fill('input[type=tel]', '51 99999-0000'); await pg.click('text=Salvar e entrar')
             await pg.wait_for_selector('.voto-pop'); await pg.click('text=Votar depois')
+            # pop-up de confirmação: aparece para quem entrou e ainda não respondeu a rodada aberta
+            await pg.wait_for_selector('.conf-pop')
+            assert 'Você vai jogar?' in await pg.locator('.conf-pop').inner_text()
+            assert await pg.locator('.conf-pop .conf-linha').count() == 1   # sem churrasco nesta rodada
+            assert await pg.locator('.conf-pop .btn:has-text("Responda para confirmar")').count() == 1
+            await pg.locator('.conf-pop .pres').first.locator('.sim').click()
+            await pg.click('.conf-pop .btn:has-text("Confirmar")'); await pg.wait_for_timeout(400)
+            assert await pg.locator('.conf-pop').count() == 0
+            from mock_supabase import DB as _DB
+            _rod = next(a['id'] for a in _DB['cond_atletas'] if a['nome'] == 'Rodrigo')
+            assert any(c['atleta_id'] == _rod and c['status'] == 'S' for c in _DB['cond_confirmacoes'])
             await pg.wait_for_selector('nav'); await pg.wait_for_timeout(500)
             usr = await pg.locator('header .usr').inner_text(); assert 'Rodrigo' in usr and 'atleta' in usr, usr
             assert await pg.locator('.fab').count() == 0 and await pg.locator('button[title="Convidar para o app"]').count() == 0
             await aba(pg, 1); await pg.wait_for_selector('.stat')
-            # atleta mexe só na própria presença, pelo quadro de cima
-            await liga(pg, '.euquadro .swp'); await pg.wait_for_timeout(300)
+            # e ele ainda pode mudar a resposta depois, no quadro de cima
             assert '✓ vai' in await pg.locator('#root .item:has-text("Rodrigo")').inner_text()
-            assert await pg.locator('#root .item:has-text("Wilson") .swp').count() == 0
+            await liga(pg, '.euquadro .pres', 'N'); await pg.wait_for_timeout(300)
+            assert '✗ não vai' in await pg.locator('#root .item:has-text("Rodrigo")').inner_text()
+            await liga(pg, '.euquadro .pres', 'S'); await pg.wait_for_timeout(300)
+            assert '✓ vai' in await pg.locator('#root .item:has-text("Rodrigo")').inner_text()
+            assert await pg.locator('#root .item:has-text("Wilson") .pres').count() == 0
             # escalação ainda não liberada: o atleta não vê os times (nem pela tela, nem pelo banco)
             await pg.locator('#root .seg button').nth(1).click(); await pg.wait_for_selector('text=ainda não foi liberada')
             assert await pg.locator('.times').count() == 0 and await pg.locator('text=Sortear times').count() == 0
@@ -420,9 +433,9 @@ async def main():
             # fechadas: o atleta não confirma, e sem churrasco a linha do churrasco não existe
             assert 'Confirmações fechadas' in await at.locator('main').inner_text()
             assert await at.locator('.chave').count() == 0
-            assert await at.locator('.euquadro').count() == 1 and await at.locator('.euquadro .swp').count() == 1
+            assert await at.locator('.euquadro').count() == 1 and await at.locator('.euquadro .pres').count() == 1
             assert 'ainda não respondeu' in await at.locator('.euquadro .t').inner_text()
-            await liga(at, '.euquadro .swp'); await at.wait_for_selector('.toast:has-text("Confirmações fechadas")')
+            await liga(at, '.euquadro .pres'); await at.wait_for_selector('.toast:has-text("Confirmações fechadas")')
             assert not any(c['atleta_id'] == idde('Ivan') and c['rodada_id'] == r_atual['id'] for c in DB['cond_confirmacoes'])
             await at.locator('#root .seg button').nth(1).click(); await at.wait_for_selector('text=ainda não foi liberada')
             await at.screenshot(path='test/t30-atleta-fechado.png')
@@ -439,9 +452,9 @@ async def main():
             await pg.locator('.chave').nth(1).click(); await pg.wait_for_selector('.chave.on >> nth=1')
             ev = next(e for e in DB['cond_eventos'] if e['tipo'] == 'churrasco')
             assert ev['rodada_id'] == r_atual['id'] and ev['data'] == r_atual['data'] and ev['aberta'] is True
-            assert await pg.locator('#root .item').first.locator('.swp').count() == 2   # jogo + churrasco
+            assert await pg.locator('#root .item').first.locator('.pres').count() == 2   # jogo + churrasco
             assert await pg.locator('.stat .card').count() == 4
-            await liga(pg, '#root .item:has-text("Wilson") .swp', 'S', 1)   # Wilson vai ao churrasco
+            await liga(pg, '#root .item:has-text("Wilson") .pres', 'S', 1)   # Wilson vai ao churrasco
             assert any(p['atleta_id'] == idde('Wilson') and p['status'] == 'S' for p in DB['cond_evento_presencas'])
             await pg.screenshot(path='test/t31-churrasco-diretoria.png')
             await aba(pg, 0); await pg.locator('.item:has-text("Lucas") .more:not([title])').click()
@@ -451,16 +464,30 @@ async def main():
             assert '⭐ diretoria' in await pg.locator('.item:has-text("Lucas") .sub').inner_text()
             # ninguém tira a si mesmo da diretoria (o Franco do teste entra por e-mail; o banco recusa pelo atleta ligado)
             # atleta: agora confirma, vê a escalação e marca o churrasco
-            como(IVAN); await at.reload(); await at.wait_for_selector('nav'); await rodada_atleta()
-            # o quadro do atleta agora tem dois switches: jogo e churrasco
-            assert await at.locator('.euquadro .swp').count() == 2
-            await liga(at, '.euquadro .swp'); await at.wait_for_timeout(400)
+            como(IVAN); await at.reload()
+            # com churrasco aberto, o pop-up pergunta as duas coisas de uma vez
+            await at.wait_for_selector('.conf-pop'); await at.screenshot(path='test/t34-popup.png')
+            assert await at.locator('.conf-pop .conf-linha').count() == 2
+            assert 'Churrasco' in await at.locator('.conf-pop').inner_text()
+            # só com as duas respostas o botão libera
+            await at.locator('.conf-pop .pres').first.locator('.sim').click()
+            assert await at.locator('.conf-pop .btn:has-text("Responda para confirmar")').count() == 1
+            await at.locator('.conf-pop .pres').nth(1).locator('.sim').click()
+            await at.click('.conf-pop .btn:has-text("Confirmar")'); await at.wait_for_timeout(500)
+            assert await at.locator('.conf-pop').count() == 0
+            assert any(p['atleta_id'] == idde('Ivan') and p['status'] == 'S' for p in DB['cond_evento_presencas'])
+            assert any(c['atleta_id'] == idde('Ivan') and c['status'] == 'S' for c in DB['cond_confirmacoes'])
+            await at.wait_for_selector('nav'); await rodada_atleta()
+            # o quadro do atleta traz as duas respostas, e dá para mudar
+            assert await at.locator('.euquadro .pres').count() == 2
             assert 'Você vai jogar' in await at.locator('.euquadro .t').inner_text()
             assert '✓ vai' in await at.locator('#root .item:has-text("Ivan")').inner_text()
-            await liga(at, '.euquadro .swp', 'S', 1); await at.wait_for_timeout(400)
-            assert any(p['atleta_id'] == idde('Ivan') and p['status'] == 'S' for p in DB['cond_evento_presencas'])
             assert 'Você vai' in await at.locator('.euquadro .l .sub').inner_text()
             await at.screenshot(path='test/t33-atleta-passo1.png')
+            # respondido: ao entrar de novo o pop-up não incomoda
+            await at.reload(); await at.wait_for_selector('nav'); await at.wait_for_timeout(600)
+            assert await at.locator('.conf-pop').count() == 0
+            await rodada_atleta()
             assert await at.locator('.chave').count() == 0   # atleta não abre nem fecha nada
             await at.locator('#root .seg button').nth(1).click(); await at.wait_for_timeout(400)
             assert await at.locator('text=ainda não foi liberada').count() == 0 and await at.locator('.times').count() == 1
@@ -473,7 +500,7 @@ async def main():
             assert next(e for e in DB['cond_eventos'] if e['tipo'] == 'churrasco')['aberta'] is False
             # atleta com a lista fechada: não muda a resposta (tela e banco)
             como(IVAN); await at.reload(); await at.wait_for_selector('nav'); await rodada_atleta()
-            await liga(at, '.euquadro .swp', 'N', 1); await at.wait_for_selector('.toast:has-text("fechada")')
+            await liga(at, '.euquadro .pres', 'N', 1); await at.wait_for_selector('.toast:has-text("fechada")')
             assert next(p for p in DB['cond_evento_presencas'] if p['atleta_id'] == idde('Ivan'))['status'] == 'S'
             # Lucas virou diretoria antes do primeiro acesso: mesmo assim cria a própria senha
             # e, até trocar a senha, o banco não a trata como diretoria

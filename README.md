@@ -38,7 +38,9 @@ No menu ⋯ do atleta, "Saiu do time" o deixa oculto nas listas e fora do rankin
 
 A diretoria tem duas chaves no topo do passo 1: uma abre e fecha as confirmações do jogo, a outra abre o churrasco daquela segunda (veja abaixo).
 
-A presença é um **switch de três estados**: o lado direito é "vai", o esquerdo é "não vai" e o meio apagado é "ainda não respondeu" — assim dá para ver de relance quem falta responder. Um toque leva direto ao lado tocado, venha de onde vier; tocar de novo no lado aceso volta para o meio. A diretoria marca a linha de qualquer atleta; o atleta mexe só na própria presença, num quadro destacado no topo da tela que diz a situação por extenso, sem precisar caçar o nome na lista.
+A presença são dois botões, **VAI** e **NÃO**, lado a lado: cada resposta tem o seu alvo, e nenhum dos dois aceso significa "ainda não respondeu" — assim dá para ver de relance quem falta cobrar. Tocar no botão que já está aceso volta para "sem resposta". A diretoria marca a linha de qualquer atleta; o atleta mexe só na própria presença, num quadro destacado no topo da tela que diz a situação por extenso, sem precisar caçar o nome na lista. Quando a rodada tem churrasco, cada linha ganha um segundo par de botões, marcado com 🍖 e aceso em laranja.
+
+Quando o atleta entra no app e ainda não respondeu a rodada aberta, um **pop-up** pergunta na hora se ele vai jogar (e se vai ao churrasco, quando houver). Ele pode responder ali, ou tocar em "Responder depois"; de todo jeito, a resposta pode ser mudada quando quiser na tela Rodada. Quem já respondeu não vê o pop-up.
 
 As caixas de contagem (Vão jogar / Não vão / Sem resposta, e 🍖 Churrasco quando houver) abrem ao toque e listam os nomes, com a posição de cada um; em "Não vão" aparecem também os que estão no DM ou afastados, com a etiqueta.
 
@@ -73,7 +75,7 @@ As caixas de contagem (Vão jogar / Não vão / Sem resposta, e 🍖 Churrasco q
 
 ## Churrasco
 
-O churrasco **pertence a uma rodada** (a segunda em que ele acontece) — por isso ele não aparece nas segundas em que não tem churrasco. No passo 1 da Rodada, a chave "🍖 Churrasco" cria e abre a lista daquela segunda; a mesma chave fecha e reabre, e o link "tirar o churrasco desta rodada" apaga. Com a lista aberta, cada linha da lista de atletas ganha um segundo switch, laranja, e o atleta vê a própria marcação no quadro de cima. Tabelas `cond_eventos` (com `rodada_id`) e `cond_evento_presencas`.
+O churrasco **pertence a uma rodada** (a segunda em que ele acontece) — por isso ele não aparece nas segundas em que não tem churrasco. No passo 1 da Rodada, a chave "🍖 Churrasco" cria e abre a lista daquela segunda; a mesma chave fecha e reabre, e o link "tirar o churrasco desta rodada" apaga. Com a lista aberta, cada linha da lista de atletas ganha um segundo par de botões 🍖 VAI / NÃO, o atleta vê a própria marcação no quadro de cima e o pop-up de entrada pergunta as duas coisas de uma vez. Tabelas `cond_eventos` (com `rodada_id`) e `cond_evento_presencas`.
 
 ## Histórico
 
@@ -92,6 +94,7 @@ Teste automático (usa um Supabase de mentira, sem internet): `npm run build && 
 
 - `src/App.jsx` — login, cabeçalho, navegação
 - `src/Atletas.jsx`, `src/Rodada.jsx`, `src/Ranking.jsx`, `src/Mensagens.jsx` — as quatro telas
+- `src/ConfirmaPopup.jsx` — o pop-up de confirmação que aparece quando o atleta entra
 - `src/PrimeiroAcesso.jsx` (primeiro acesso do atleta), `src/VotoPopup.jsx` (pop-up da votação), `src/VotacaoResultado.jsx` (resultado, só diretoria), `src/Votacao.jsx` (aviso no link antigo)
 - `src/lib/dados.js` — todas as leituras e gravações no Supabase
 - `src/lib/mensagens.js` — os textos de WhatsApp

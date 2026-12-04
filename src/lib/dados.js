@@ -35,6 +35,25 @@ export const voltarAoTime = (id) => atualizarAtleta(id, { ativo: true })
 export const listarSaidos = () => ok(supabase.from('cond_atletas').select('*').eq('ativo', false).order('nome'))
 
 // ---------- rodada ----------
+// o que o atleta precisa responder ao entrar: rodada aberta com confirmações abertas,
+// o churrasco dela (se houver) e o que ele já respondeu
+export async function pendenciasDoAtleta(atleta_id) {
+  if (!atleta_id) return null
+  const r = await um(supabase.from('cond_rodadas').select('*').eq('data', proximaSegunda()).limit(1))
+  if (!r || r.status === 'encerrada' || !r.confirmacoes_abertas) return null
+  const [conf, ev] = await Promise.all([
+    um(supabase.from('cond_confirmacoes').select('status').eq('rodada_id', r.id).eq('atleta_id', atleta_id).limit(1)),
+    um(supabase.from('cond_eventos').select('*').eq('tipo', 'churrasco').eq('rodada_id', r.id).limit(1)),
+  ])
+  const churrasco = ev?.aberta ? ev : null
+  const pres = churrasco
+    ? await um(supabase.from('cond_evento_presencas').select('status').eq('evento_id', churrasco.id).eq('atleta_id', atleta_id).limit(1))
+    : null
+  // só incomoda quem ainda não respondeu alguma coisa
+  if (conf?.status && (!churrasco || pres?.status)) return null
+  return { rodada: r, churrasco, jogo: conf?.status || null, churras: pres?.status || null }
+}
+
 export async function rodadaAtual() {
   const data = proximaSegunda()
   const r = await um(supabase.from('cond_rodadas').select('*').eq('data', data).limit(1))

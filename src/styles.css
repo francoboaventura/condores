@@ -123,7 +123,7 @@ label.lb{display:block;color:var(--mudo);font-size:12px;margin-bottom:4px;text-t
 /* ajustes do app */
 header .usr a{display:block;font-size:11px;text-decoration:underline;margin-top:2px}
 #login form h2{margin-bottom:12px}
-.btn:disabled{opacity:.6}
+.btn:disabled{opacity:.35;cursor:default}
 #root{width:100%;max-width:430px;display:flex;flex-direction:column}
 #login{min-height:100vh;position:relative}
 
@@ -243,19 +243,26 @@ button.item.voto-op .marca{color:var(--bege);font-weight:800;font-size:18px;widt
 .chave.on .sw{background:var(--bege);border-color:var(--bege)}
 .chave.on .sw::after{left:20px;background:#111}
 
-/* switch de presença: direita = vai, esquerda = não vai, meio apagado = sem resposta */
-.swp{width:52px;height:30px;border-radius:999px;background:var(--preto3);border:1px solid var(--linha);position:relative;flex:none;cursor:pointer;padding:0;transition:background .15s,border-color .15s}
-.swp::after{content:"";position:absolute;top:3px;left:14px;width:22px;height:22px;border-radius:50%;background:#55504a;transition:left .18s cubic-bezier(.3,1.4,.5,1),background .15s}
-.swp[data-v="s"]{background:#1f3a2c;border-color:#2f5a42}
-.swp[data-v="s"]::after{left:25px;background:#8fe0b2}
-.swp[data-v="n"]{background:#30191a;border-color:#4a2626}
-.swp[data-v="n"]::after{left:3px;background:#f0a0a0}
-.swp.g[data-v="s"]{background:#2e1c08;border-color:var(--laranja)}
-.swp.g[data-v="s"]::after{background:var(--laranja)}
-.swp.off{opacity:.45}
-.item .acoes{display:flex;gap:10px;align-items:center;flex:none}
-.cab{display:flex;justify-content:flex-end;gap:10px;padding:0 0 6px;border-bottom:1px solid var(--linha);margin-bottom:2px}
-.cab span{font-size:9px;color:var(--mudo);text-transform:uppercase;letter-spacing:.06em;text-align:center;width:52px}
+/* presença: VAI / NÃO lado a lado; nenhum aceso = ainda não respondeu */
+.pres{display:flex;background:var(--preto3);border:1px solid var(--linha);border-radius:10px;overflow:hidden;flex:none}
+.pres button{border:0;background:none;color:#6b655d;font-size:12px;font-weight:700;padding:9px 11px;cursor:pointer;font-family:inherit;letter-spacing:.02em}
+.pres button+button{border-left:1px solid var(--linha)}
+.pres button.sim.on{background:#1f3a2c;color:#8fe0b2}
+.pres button.nao.on{background:#3a1f1f;color:#f0a0a0}
+.pres.g button.sim.on{background:#2e1c08;color:var(--laranja)}
+.pres.duplo button{font-size:10px;padding:8px 7px}
+.pres.g.duplo{border-color:#5a3c14}
+.pres .et{display:flex;align-items:center;padding:0 5px;font-size:11px;background:#241a0c;border-right:1px solid #5a3c14}
+.pres.off{opacity:.45}
+.pres.grande button{font-size:13px;padding:12px 18px}
+
+/* pop-up de confirmação no login */
+.conf-pop .conf-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--preto2);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-top:10px}
+.conf-pop .conf-linha .t{font-weight:700;font-size:15px}
+.conf-pop .conf-linha .sub{color:var(--mudo);font-size:12px;margin-top:2px}
+.item .acoes{display:flex;gap:8px;align-items:center;flex:none}
+.cab{display:flex;justify-content:flex-end;gap:8px;padding:0 0 6px;border-bottom:1px solid var(--linha);margin-bottom:2px}
+.cab span{font-size:9px;color:var(--mudo);text-transform:uppercase;letter-spacing:.06em;text-align:center;width:72px}
 .item.eu{background:#151306;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px}
 .stat .card.churras b{color:var(--laranja)}
 .stat.quatro{gap:6px}

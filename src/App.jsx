@@ -10,6 +10,7 @@ import Votacao from './Votacao'
 import VotacaoResultado from './VotacaoResultado'
 import PrimeiroAcesso from './PrimeiroAcesso'
 import VotoPopup from './VotoPopup'
+import ConfirmaPopup from './ConfirmaPopup'
 import * as db from './lib/dados'
 
 const ESCUDO = import.meta.env.BASE_URL + 'escudo.png'
@@ -32,6 +33,8 @@ function Shell() {
   const [atletasOk, setAtletasOk] = useState(false)  // lista já carregada (para decidir o primeiro acesso)
   const [voto, setVoto] = useState(null)             // pop-up da votação: lista dos votos já dados (null = fechado)
   const [temporada, setTemporada] = useState(null)   // última temporada encerrada (destaque do campeão)
+  const [pend, setPend] = useState(null)             // pop-up de confirmação da próxima rodada
+  const [pendVista, setPendVista] = useState(false)  // já apareceu nesta sessão
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSessao(data.session))
@@ -61,7 +64,7 @@ function Shell() {
     try { const ts = await db.listarTemporadas(); setTemporada(ts[0] || null) } catch { /* sem temporada encerrada */ }
   }, [])
 
-  useEffect(() => { if (sessao) carregarPerfil(); else { setPerfil(null); setAtletasOk(false); setVoto(null) } }, [sessao])
+  useEffect(() => { if (sessao) carregarPerfil(); else { setPerfil(null); setAtletasOk(false); setVoto(null); setPend(null); setPendVista(false) } }, [sessao])
   useEffect(() => { if (perfil?.liberado) { recarregarAtletas(); recarregarTemporadas() } }, [perfil])
   // votação: abre o pop-up para quem tem ficha de atleta, já passou pelo primeiro acesso e ainda não deu os 3 votos
   useEffect(() => {
@@ -70,6 +73,13 @@ function Shell() {
     if (perfil.trocar_senha || (perfil.papel === 'atleta' && !eu?.cadastro_ok_em)) return
     db.meusVotos().then((v) => setVoto(v.length < db.VOTOS_POR_ATLETA ? v : null)).catch(() => {})
   }, [perfil, atletasOk])
+  // confirmação da próxima rodada: pergunta uma vez por sessão a quem ainda não respondeu
+  useEffect(() => {
+    if (!perfil?.atleta_id || !atletasOk || pendVista) return
+    const eu = atletas.find((a) => a.id === perfil.atleta_id)
+    if (perfil.trocar_senha || !eu || eu.dm || eu.afastado) return
+    db.pendenciasDoAtleta(perfil.atleta_id).then((p) => { if (p) setPend(p) }).catch(() => {})
+  }, [perfil, atletasOk, pendVista])
   // ao trocar de tela, volta para o topo (senão a pessoa cai no meio da página)
   useEffect(() => { window.scrollTo(0, 0) }, [tela])
 
@@ -110,6 +120,13 @@ function Shell() {
         {tela === 'votacao' && perfil.diretor && <VotacaoResultado />}
       </main>
       {voto && <VotoPopup atletas={atletas} meuAtletaId={perfil.atleta_id} jaFeitos={voto} onFechar={() => setVoto(null)} />}
+      {!voto && pend && (
+        <ConfirmaPopup
+          rodada={pend.rodada} churrasco={pend.churrasco} jogo={pend.jogo} churras={pend.churras}
+          meuAtletaId={perfil.atleta_id}
+          onFechar={() => { setPend(null); setPendVista(true) }}
+        />
+      )}
       <nav>
         {abas.map(([k, nome]) => (
           <button key={k} className={tela === k ? 'on' : ''} onClick={() => trocarTela(k)}>{Icone[k]}{nome}</button>

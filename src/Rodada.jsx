@@ -405,7 +405,7 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
                     <div className="t">{s === 'S' ? 'Você vai jogar' : s === 'N' ? 'Você não vai' : 'Você ainda não respondeu'}</div>
                     <div className="sub">Segunda {ddmm(rodada.data)}, 20h · Radar</div>
                   </div>
-                  <Switch valor={s} ligado={confAbertas} aoTocar={(lado) => marcarPresenca(eu, lado)} />
+                  <Pres valor={s} ligado={confAbertas} aoTocar={(lado) => marcarPresenca(eu, lado)} />
                 </div>
                 {churras && (
                   <div className="row sb l">
@@ -413,7 +413,7 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
                       <div className="t2">🍖 {churras.titulo}</div>
                       <div className="sub">{sc === 'S' ? 'Você vai' : sc === 'N' ? 'Você não vai' : churrasAberto ? 'Ainda não respondeu' : 'Lista fechada'}</div>
                     </div>
-                    <Switch valor={sc} ligado={churrasAberto} churrasco aoTocar={(lado) => marcarChurrasco(eu, lado)} />
+                    <Pres valor={sc} ligado={churrasAberto} churrasco aoTocar={(lado) => marcarChurrasco(eu, lado)} />
                   </div>
                 )}
                 {!confAbertas && <p className="dica" style={{ margin: '10px 0 0' }}>🔒 Confirmações fechadas. A diretoria avisa quando abrir.</p>}
@@ -464,8 +464,8 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
                 {fora(a) && <span className="tag dm">{a.dm ? 'DM' : 'afastado'}</span>}
                 {diretor && !fechada ? (
                   <div className="acoes">
-                    <Switch valor={s} ligado={!fora(a)} aoTocar={(lado) => marcarPresenca(a, lado)} />
-                    {churras && <Switch valor={sc} ligado={churrasAberto} churrasco aoTocar={(lado) => marcarChurrasco(a, lado)} />}
+                    <Pres valor={s} ligado={!fora(a)} duplo={!!churras} aoTocar={(lado) => marcarPresenca(a, lado)} />
+                    {churras && <Pres valor={sc} ligado={churrasAberto} churrasco duplo aoTocar={(lado) => marcarChurrasco(a, lado)} />}
                   </div>
                 ) : (
                   !fora(a) && (s === 'S' ? <span className="tag ok">✓ vai</span> : s === 'N' ? <span className="tag nao">✗ não vai</span> : <span className="tag">—</span>)
@@ -474,7 +474,7 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
             </div>
           </div>
           {diretor && <button className="btn" onClick={() => irParaMsg('lista', { tela: 'rodada', passo: 1, nome: 'Confirmações' })}>Cobrar quem ainda não confirmou</button>}
-          {diretor && <p className="dica">No switch, o lado direito é "vai" e o esquerdo é "não vai"; tocar de novo no lado aceso volta para "sem resposta". O switch laranja é o churrasco.</p>}
+          {diretor && <p className="dica">Toque em VAI ou NÃO; tocar de novo no que está aceso volta para "sem resposta". Os botões laranja são os do churrasco.</p>}
         </div>
       )}
 
@@ -638,22 +638,13 @@ export default function Rodada({ atletas, diretor, meuAtletaId, passoInicial = 1
   )
 }
 
-// Switch de três estados: direita = sim, esquerda = não, meio apagado = sem resposta.
-// Um toque leva direto ao lado tocado; tocar de novo no lado aceso volta para o meio.
-function Switch({ valor, ligado = true, churrasco = false, aoTocar }) {
-  const v = valor === 'S' ? 's' : valor === 'N' ? 'n' : ''
-  const toque = (ev) => {
-    if (!ligado) return aoTocar('S')   // deixa o próprio handler avisar por que não dá
-    const r = ev.currentTarget.getBoundingClientRect()
-    aoTocar(ev.clientX - r.left > r.width / 2 ? 'S' : 'N')
-  }
+// VAI / NÃO: cada resposta tem o seu botão. Tocar no que já está aceso volta para "sem resposta".
+function Pres({ valor, ligado = true, churrasco = false, duplo = false, aoTocar }) {
   return (
-    <button
-      type="button"
-      className={`swp ${churrasco ? 'g' : ''} ${ligado ? '' : 'off'}`}
-      data-v={v}
-      onClick={toque}
-      aria-label={valor === 'S' ? 'vai' : valor === 'N' ? 'não vai' : 'sem resposta'}
-    />
+    <div className={`pres ${churrasco ? 'g' : ''} ${duplo ? 'duplo' : ''} ${ligado ? '' : 'off'}`}>
+      {churrasco && duplo && <span className="et">🍖</span>}
+      <button type="button" className={`sim ${valor === 'S' ? 'on' : ''}`} onClick={() => aoTocar('S')}>VAI</button>
+      <button type="button" className={`nao ${valor === 'N' ? 'on' : ''}`} onClick={() => aoTocar('N')}>NÃO</button>
+    </div>
   )
 }
